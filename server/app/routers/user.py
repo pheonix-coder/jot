@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.core.db import get_db
 from app.core.auth import get_current_user
-from app.services import user_service
+from app.services import user_service, post_service
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -34,14 +34,14 @@ def get_user(username: str, db: Session = Depends(get_db)) -> schemas.user.UserO
     return user
 
 
-# @router.get("/{username}/posts")
-# def get_user_posts(
-#     username: str, db: Session = Depends(get_db)
-# ) -> Sequence[schemas.post.Post]:
-#     user = user_service.get_user_by_username(username, db)
-#     if not user:
-#         raise HTTPException(
-#             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
-#         )
-#     posts = get_posts_by_user(user.id, db)
-#     return posts
+@router.get("/{username}/posts")
+def get_posts_by_user(
+    username: str, db: Session = Depends(get_db)
+) -> Sequence[schemas.post.PostOut]:
+    user = user_service.get_user_by_username(username, db)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    posts = post_service.get_posts_by_user(user.id, db)
+    return posts

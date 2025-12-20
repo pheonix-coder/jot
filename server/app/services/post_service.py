@@ -1,0 +1,58 @@
+from typing import List
+from sqlalchemy import select, or_
+from sqlalchemy.orm import Session
+
+from app import models, schemas
+
+
+def create_post(
+    post_data: schemas.post.PostCreate, user_id: int, db: Session
+) -> models.Post:
+    post = models.Post(**post_data.model_dump(), user_id=user_id, likes_count=0)
+    db.add(post)
+    db.commit()
+    db.refresh(post)
+    return post
+
+
+def get_posts(
+    db: Session, limit: int = 10, skip: int = 0, search: str | None = ""
+) -> List[models.Post]:
+    stmt = (
+        select(models.Post)
+        .where(
+            or_(
+                models.Post.title.contains(search), models.Post.content.contains(search)
+            )
+        )
+        .limit(limit)
+        .offset(skip)
+    )
+
+    result = db.execute(stmt)
+    return result.scalars().all()
+
+
+def get_post_by_id(id: int, db: Session) -> models.Post | None:
+    stmt = select(models.Post).where(models.Post.id == id)
+    return db.execute(stmt).scalar_one_or_none()
+
+
+def get_posts_by_user(user_id: int, db: Session) -> List[models.Post]:
+    stmt = select(models.Post).where(models.Post.user_id == user_id)
+    return db.execute(stmt).scalars().all()
+
+
+def delete_post(post: models.Post, db: Session) -> None:
+    db.delete(post)
+    db.commit()
+
+
+def update_post(
+    post: models.Post, update_data: schemas.post.PostUpdate, db: Session
+) -> models.Post:
+    for field, value in update_data.model_dump(exclude_unset=True).items():
+        setattr(post, field, value)
+    db.commit()
+    db.refresh(post)
+    return post
