@@ -1,8 +1,10 @@
 from typing import List
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, update
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app import models, schemas
+from app.services import exceptions
 
 
 def create_post(
@@ -56,3 +58,37 @@ def update_post(
     db.commit()
     db.refresh(post)
     return post
+
+
+def create_post_like(post_id: int, user_id: int, db: Session):
+    like = models.PostLike(user_id=user_id, post_id=post_id)
+    db.add(like)
+
+    try:
+        db.execute(
+            update(models.Post)
+            .where(models.Post.id == post_id)
+            .values(likes_count=models.Post.likes_count + 1)
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise exceptions.AlreadyLikedError
+
+
+def delete_post_like(post_id: int, user_id: int, db: Session):
+    stmt = select(models.PostLike).where(
+        models.PostLike.post_id == post_id, models.PostLike.user_id == user_id
+    )
+    like = db.execute(stmt).scalar_one_or_none()
+
+    if not like:
+        raise exceptions.NotLikedError
+
+    db.delete(like)
+    db.execute(
+        update(models.Post)
+        .where(models.Post.id == post_id)
+        .values(likes_count=models.Post.likes_count - 1)
+    )
+    db.commit()

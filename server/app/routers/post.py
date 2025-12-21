@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.core.db import get_db
 from app.core.auth import get_current_user
-from app.services import post_service
+from app.services import post_service, exceptions
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
@@ -74,6 +74,30 @@ def update_post(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized"
         )
-    return post_service.update_post(
-        post, post_update, db
-    )
+    return post_service.update_post(post, post_update, db)
+
+
+@router.post("/{id}/likes")
+def like_post(id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    post = post_service.get_post_by_id(id, db)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    try:
+        post_service.create_post_like(id, user.id, db)
+    except exceptions.AlreadyLikedError:
+        raise HTTPException(status_code=400, detail="Already liked")
+    return {"message": "Post liked"}
+
+
+@router.delete("/{id}/likes")
+def unlike_post(id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    post = post_service.get_post_by_id(id, db)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    try:
+        post_service.delete_post_like(id, user.id, db)
+    except exceptions.NotLikedError:
+        raise HTTPException(status_code=400, detail="Post not liked")
+    return {"message": "Post unliked"}
