@@ -45,3 +45,12 @@ def get_posts_by_user(
         )
     posts = post_service.get_posts_by_user(user.id, db)
     return posts
+
+
+@router.get("/me/bookmarks")
+def get_bookmarked_posts_by_user(
+    db: Session = Depends(get_db),
+    current_user: schemas.user.UserOut = Depends(get_current_user),
+) -> Sequence[schemas.post.PostOut]:
+    posts = post_service.get_bookmarked_posts_by_user(current_user.id, db)
+    return posts

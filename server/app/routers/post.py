@@ -78,26 +78,60 @@ def update_post(
 
 
 @router.post("/{id}/likes")
-def like_post(id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def like_post(
+    id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)
+):
     post = post_service.get_post_by_id(id, db)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
     try:
-        post_service.create_post_like(id, user.id, db)
+        post_service.create_post_like(id, current_user.id, db)
     except exceptions.AlreadyLikedError:
         raise HTTPException(status_code=400, detail="Already liked")
     return {"message": "Post liked"}
 
 
 @router.delete("/{id}/likes")
-def unlike_post(id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def unlike_post(
+    id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)
+):
     post = post_service.get_post_by_id(id, db)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
     try:
-        post_service.delete_post_like(id, user.id, db)
+        post_service.delete_post_like(id, current_user.id, db)
     except exceptions.NotLikedError:
         raise HTTPException(status_code=400, detail="Post not liked")
     return {"message": "Post unliked"}
+
+
+@router.post("/{id}/bookmarks")
+def create_bookmark(
+    id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)
+):
+    post = post_service.get_post_by_id(id, db)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    try:
+        post_service.create_bookmark(id, current_user.id, db)
+    except exceptions.AlreadyBookmarkedError:
+        raise HTTPException(status_code=400, detail="Already bookmarked")
+    return {"message": "Post bookmarked"}
+
+
+@router.delete("/{id}/bookmarks")
+def delete_bookmark(
+    id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)
+):
+    post = post_service.get_post_by_id(id, db)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    try:
+        post_service.delete_bookmark(id, current_user.id, db)
+    except exceptions.NotBookmarkedError:
+        raise HTTPException(status_code=400, detail="Post not bookmarked")
+    return {"message": "Deleted post bookmark"}

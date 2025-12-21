@@ -45,6 +45,15 @@ def get_posts_by_user(user_id: int, db: Session) -> List[models.Post]:
     return db.execute(stmt).scalars().all()
 
 
+def get_bookmarked_posts_by_user(user_id: int, db: Session) -> List[models.Post]:
+    stmt = (
+        select(models.Post)
+        .join(models.Bookmark, models.Post.id == models.Bookmark.post_id)
+        .where(models.Bookmark.user_id == user_id)
+    )
+    return db.execute(stmt).scalars().all()
+
+
 def delete_post(post: models.Post, db: Session) -> None:
     db.delete(post)
     db.commit()
@@ -91,4 +100,28 @@ def delete_post_like(post_id: int, user_id: int, db: Session):
         .where(models.Post.id == post_id)
         .values(likes_count=models.Post.likes_count - 1)
     )
+    db.commit()
+
+
+def create_bookmark(post_id: int, user_id: int, db: Session):
+    bookmark = models.Bookmark(user_id=user_id, post_id=post_id)
+    db.add(bookmark)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise exceptions.AlreadyBookmarkedError
+
+
+def delete_bookmark(post_id: int, user_id: int, db: Session):
+    stmt = select(models.Bookmark).where(
+        models.Bookmark.post_id == post_id, models.Bookmark.user_id == user_id
+    )
+    bookmark = db.execute(stmt).scalar_one_or_none()
+
+    if not bookmark:
+        raise exceptions.NotBookmarkedError
+
+    db.delete(bookmark)
     db.commit()
