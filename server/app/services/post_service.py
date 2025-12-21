@@ -44,6 +44,13 @@ def get_posts_by_user(user_id: int, db: Session) -> List[models.Post]:
     stmt = select(models.Post).where(models.Post.user_id == user_id)
     return db.execute(stmt).scalars().all()
 
+def get_liked_posts_by_user(user_id: int, db: Session) -> List[models.Post]:
+    stmt = (
+        select(models.Post)
+        .join(models.PostLike, models.Post.id == models.PostLike.post_id)
+        .where(models.PostLike.user_id == user_id)
+    )
+    return db.execute(stmt).scalars().all()
 
 def get_bookmarked_posts_by_user(user_id: int, db: Session) -> List[models.Post]:
     stmt = (
